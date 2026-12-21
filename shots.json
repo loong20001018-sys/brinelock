@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover.jpg", "query": "?shot=cover" },
+  { "name": "2-dial.jpg", "query": "?shot=dial" },
+  { "name": "3-menu.jpg", "query": "?shot=menu" },
+  { "name": "4-results.jpg", "query": "?shot=results" }
+]
