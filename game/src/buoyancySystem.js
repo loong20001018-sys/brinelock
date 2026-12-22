@@ -35,8 +35,8 @@ export function createBuoyancySystem() {
 export function stepBuoyancySystem(buoy, water, dt, crateHasCork, crateChained) {
   const c = buoy.crate;
   c.tethered = crateChained;
-  // With Cork Float strapped on, ~62% of the crate rides proudly above the meniscus.
-  c.buoyancyRatio = crateHasCork ? 2.85 : 0.34;
+  // With Cork Float strapped on, ~60-64% of the crate rides proudly above the meniscus.
+  c.buoyancyRatio = crateHasCork ? 2.95 : 0.34;
 
   const halfH = c.h / 2;
   const floorCenterY = BELL.floorY - halfH;
@@ -79,12 +79,11 @@ export function stepBuoyancySystem(buoy, water, dt, crateHasCork, crateChained) 
 
   c.floating = c.y < floorCenterY - 8 && c.submergedFraction > 0.12;
 
-  // Wave-induced tilt torque when riding the meniscus.
+  // Gentle capped tilt when riding the meniscus so crate reads clearly as buoyant centerpiece.
   const leftSurf = waterSurfaceAt(water, c.x - c.w * 0.42);
   const rightSurf = waterSurfaceAt(water, c.x + c.w * 0.42);
-  const targetAngle = c.floating
-    ? Math.atan2(rightSurf - leftSurf, c.w * 0.84) * 1.15
-    : 0;
+  const rawAngle = c.floating ? Math.atan2(rightSurf - leftSurf, c.w * 0.84) * 0.72 : 0;
+  const targetAngle = Math.max(-0.085, Math.min(0.085, rawAngle));
   c.angVel += (targetAngle - c.angle) * 24 * dt;
   c.angVel *= Math.max(0, 1 - 5.5 * dt);
   c.angle += c.angVel * dt;

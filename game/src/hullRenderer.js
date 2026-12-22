@@ -236,12 +236,66 @@ function drawBellInterior(ctx, state) {
   drawPorthole(ctx, BELL.leftPorthole.x, BELL.leftPorthole.y, BELL.leftPorthole.r, state.simTime, 0);
   drawPorthole(ctx, BELL.rightPorthole.x, BELL.rightPorthole.y, BELL.rightPorthole.r, state.simTime, 2.1);
 
-  // Structural horizontal iron girder supporting the mid-shelf sheer-pin catch.
+  // Structural iron girder for Lock 2 sheer-pin catch.
   ctx.fillStyle = '#2c323b';
-  ctx.fillRect(512, FIXTURES.sheerPin.y - 4, 186, 14);
+  ctx.fillRect(516, FIXTURES.sheerPin.y - 4, 198, 13);
   ctx.strokeStyle = '#12161c';
   ctx.lineWidth = 2;
-  ctx.strokeRect(512, FIXTURES.sheerPin.y - 4, 186, 14);
+  ctx.strokeRect(516, FIXTURES.sheerPin.y - 4, 198, 13);
+
+  // Lower-deck brass intake manifold pipe & bilge sump valves running along floor to sea-cock & bilge locker.
+  const pipeG = ctx.createLinearGradient(0, 588, 0, 610);
+  pipeG.addColorStop(0, '#9e7034');
+  pipeG.addColorStop(0.5, '#cf9e4c');
+  pipeG.addColorStop(1, '#4c3216');
+  ctx.fillStyle = pipeG;
+  ctx.fillRect(256, 592, 668, 16);
+  ctx.strokeStyle = '#1b1208';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(256, 592, 668, 16);
+  // Vertical drop from sea-cock into floor manifold + flange collars.
+  ctx.fillRect(258, 536, 18, 60);
+  ctx.strokeRect(258, 536, 18, 60);
+  for (const fx of [318, 496, 618, 760, 882]) {
+    ctx.fillStyle = '#b9853e';
+    ctx.fillRect(fx, 588, 10, 24);
+    ctx.strokeRect(fx, 588, 10, 24);
+  }
+
+  // Center bilge sump grating & twin vertical brass guide-columns beneath the buoy-crate.
+  ctx.fillStyle = '#242d37';
+  ctx.fillRect(558, 546, 120, 92);
+  ctx.strokeStyle = '#5a6878';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(558, 546, 120, 92);
+  ctx.fillStyle = '#151c24';
+  for (let gx = 568; gx < 670; gx += 16) ctx.fillRect(gx, 554, 8, 74);
+  ctx.fillStyle = '#8b632c';
+  ctx.fillRect(552, 412, 8, 224);
+  ctx.fillRect(676, 412, 8, 224);
+
+  // Full-deck steel ballast rails with bolted iron sleepers spanning lower deck.
+  const rail = FIXTURES.ballastRail;
+  for (let sx = 314; sx <= 908; sx += 36) {
+    ctx.fillStyle = '#1d242c';
+    ctx.fillRect(sx, rail.y + 4, 14, 14);
+    ctx.strokeStyle = '#485462';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx, rail.y + 4, 14, 14);
+  }
+  ctx.fillStyle = '#2d3742';
+  ctx.fillRect(306, rail.y, 610, 12);
+  ctx.fillStyle = '#808e9e';
+  ctx.fillRect(308, rail.y, 606, 3.5);
+  ctx.strokeStyle = '#10151b';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(306, rail.y, 610, 12);
+  // Heavy rail end buffer stops for ballast sled travel zone.
+  ctx.fillStyle = '#c46a3b';
+  ctx.fillRect(rail.x1 - 8, rail.y - 16, 10, 26);
+  ctx.fillRect(rail.x2, rail.y - 16, 10, 26);
+  ctx.strokeRect(rail.x1 - 8, rail.y - 16, 10, 26);
+  ctx.strokeRect(rail.x2, rail.y - 16, 10, 26);
 
   // Heavy grated iron bilge floor deck.
   const floorGrad = ctx.createLinearGradient(0, BELL.floorY - 14, 0, BELL.floorY);
@@ -256,8 +310,8 @@ function drawBellInterior(ctx, state) {
   ctx.lineTo(BELL.innerRight, BELL.floorY - 12);
   ctx.stroke();
 
-  // Hanging brass cage lamp fixture.
-  drawHangingLamp(ctx, BELL.lampX, BELL.lampY, flicker);
+  // Hanging brass cage lamp swings visibly toward gravity as bell lists!
+  drawHangingLamp(ctx, BELL.lampX, BELL.lampY, flicker, state.tilt.lampSwingRad);
 
   // Brass linkage pipe connecting rotary dial down to Lock 1 floor bilge locker.
   drawLinkageRod(ctx, state.dialLock.lock1Solved);
@@ -324,41 +378,43 @@ function drawPorthole(ctx, cx, cy, r, t, seed) {
   }
 }
 
-function drawHangingLamp(ctx, x, y, flicker) {
+function drawHangingLamp(ctx, x, y, flicker, swingRad = 0) {
+  ctx.save();
+  ctx.translate(x, BELL.crownY + 6);
+  ctx.rotate(swingRad);
+  const dy = y - (BELL.crownY + 6);
   ctx.strokeStyle = '#1b1712';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(x, BELL.crownY + 4);
-  ctx.lineTo(x, y + 18);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, dy + 18);
   ctx.stroke();
 
-  // Brass hood.
   ctx.fillStyle = '#9c6e32';
   ctx.beginPath();
-  ctx.moveTo(x - 20, y + 32);
-  ctx.quadraticCurveTo(x, y + 10, x + 20, y + 32);
+  ctx.moveTo(-20, dy + 32);
+  ctx.quadraticCurveTo(0, dy + 10, 20, dy + 32);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = '#241608';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Glowing warm bulb.
-  const bulb = ctx.createRadialGradient(x, y + 42, 2, x, y + 42, 20);
+  const bulb = ctx.createRadialGradient(0, dy + 42, 2, 0, dy + 42, 20);
   bulb.addColorStop(0, '#fff9db');
   bulb.addColorStop(0.5, `rgba(255, 210, 112, ${0.95 * flicker})`);
   bulb.addColorStop(1, 'rgba(255, 175, 65, 0)');
   ctx.fillStyle = bulb;
   ctx.beginPath();
-  ctx.arc(x, y + 42, 20, 0, Math.PI * 2);
+  ctx.arc(0, dy + 42, 20, 0, Math.PI * 2);
   ctx.fill();
 
-  // Wire cage bars.
   ctx.strokeStyle = '#5a3d1a';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x, y + 41, 11, 0, Math.PI);
+  ctx.arc(0, dy + 41, 11, 0, Math.PI);
   ctx.stroke();
+  ctx.restore();
 }
 
 function drawLinkageRod(ctx, unlocked) {

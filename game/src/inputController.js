@@ -231,7 +231,7 @@ export function attachInputController(canvas, state) {
       handleDialCommit(state);
       return;
     }
-    if (key >= '1' && key <= '6') {
+    if (key >= '1' && key <= '8') {
       const idx = Number(key) - 1;
       const sel = selectSlotIndex(state.inventory, idx);
       if (sel) {

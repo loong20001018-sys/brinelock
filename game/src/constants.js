@@ -1,4 +1,4 @@
-// Shared logical geometry, water levels, tool catalog, and palette for BRINELOCK.
+// Shared logical geometry, 5 water levels, 8 tools, and palette for BRINELOCK.
 
 export const WIDTH = 1280;
 export const HEIGHT = 800;
@@ -6,11 +6,10 @@ export const FIXED_DT = 1 / 60;
 
 export const HUD_TOP_H = 58;
 export const MSG_BAR_Y = 58;
-export const MSG_BAR_H = 36;
+export const MSG_BAR_H = 34;
 export const INV_BAR_Y = 688;
 export const INV_BAR_H = 112;
 
-// Bell interior cutaway bounds (single fixed frame, never scrolls).
 export const BELL = {
   cx: 640,
   outerLeft: 132,
@@ -24,70 +23,59 @@ export const BELL = {
   hatchW: 176,
   hatchY: 102,
   hatchH: 66,
-  lampX: 364,
-  lampY: 150,
-  leftPorthole: { x: 468, y: 236, r: 42 },
-  rightPorthole: { x: 1015, y: 204, r: 36 },
+  lampX: 344,
+  lampY: 146,
+  leftPorthole: { x: 236, y: 204, r: 28 },
+  rightPorthole: { x: 1015, y: 196, r: 32 },
 };
 
-// Four discrete flood targets with continuous interpolation between them.
+// Five discrete flood depths: each inch rises air pressure, increases bell port list, and shrinks air.
 export const WATER_LEVELS = [
-  { level: 0, name: 'DRY', short: 'L0 DRY', y: 648, airFraction: 1.0, pressureAtm: 1.0, depthM: 0.0 },
-  { level: 1, name: 'ANKLE', short: 'L1 ANKLE', y: 576, airFraction: 0.82, pressureAtm: 1.9, depthM: 0.7 },
-  { level: 2, name: 'WAIST', short: 'L2 WAIST', y: 408, airFraction: 0.62, pressureAtm: 3.1, depthM: 2.3 },
-  { level: 3, name: 'CROWN', short: 'L3 CROWN', y: 224, airFraction: 0.38, pressureAtm: 4.2, depthM: 4.1 },
+  { level: 0, name: 'DRY', short: 'L0 DRY', y: 648, airFraction: 1.0, pressureAtm: 1.0, listDeg: 0.0 },
+  { level: 1, name: 'ANKLE', short: 'L1 ANKLE', y: 576, airFraction: 0.84, pressureAtm: 1.8, listDeg: 2.5 },
+  { level: 2, name: 'WAIST', short: 'L2 WAIST', y: 434, airFraction: 0.66, pressureAtm: 2.7, listDeg: 5.0 },
+  { level: 3, name: 'CHEST', short: 'L3 CHEST', y: 318, airFraction: 0.48, pressureAtm: 3.5, listDeg: 7.5 },
+  { level: 4, name: 'CROWN', short: 'L4 CROWN', y: 216, airFraction: 0.32, pressureAtm: 4.2, listDeg: 9.5 },
 ];
 
+export const CROWN_LEVEL = WATER_LEVELS.length - 1;
 export const EXTERNAL_SEA_ATM = 4.2;
+export const CACHE_PRESSURE_ATM = 2.45;
 export const SEA_DEPTH_METERS = 32;
 export const BLOWDOWN_PENALTY_SECONDS = 15;
-export const CROWN_AIR_DRAIN_PER_SEC = 0.38 / 90; // ~90s generous window at Level 3
+export const CROWN_AIR_DRAIN_PER_SEC = 0.32 / 90; // ~90s window at Level 4 Crown
 
-// Lock 1 code revealed by sight-tube bobber at Level 1 Ankle; 12 is Lock 3 EQ mark.
 export const DIAL_CODE = [3, 8, 11];
 export const DIAL_EQUALIZE_STOP = 12;
 
-// Fixed spatial zones of every interactive fixture inside the diving bell.
 export const FIXTURES = {
-  wallHook: { x: 186, y: 290, w: 72, h: 102 },
-  wallCabinet: { x: 278, y: 276, w: 106, h: 118 },
-  intakeCover: { x: 186, y: 466, w: 146, h: 106 },
-  seaCock: { cx: 278, cy: 520, r: 42, x: 226, y: 472, w: 104, h: 98 },
-  crateBase: { cx: 605, w: 162, h: 104, floorY: 650, anchorX: 605, anchorY: 650 },
-  sheerPin: { x: 540, y: 292, w: 130, h: 28 },
-  sightTube: { x: 724, y: 186, w: 34, h: 456 },
-  clueBoard: { x: 762, y: 186, w: 132, h: 456 },
-  dial: { cx: 1015, cy: 350, r: 80, x: 930, y: 266, w: 170, h: 192 },
-  bilgeLocker: { x: 922, y: 546, w: 176, h: 104 },
-  crownHatch: { x: 542, y: 100, w: 196, h: 78, wheelCx: 640, wheelCy: 142, wheelR: 32 },
+  wallHook: { x: 180, y: 266, w: 68, h: 98 },
+  wallCabinet: { x: 262, y: 256, w: 102, h: 114 },
+  chainHoist: { x: 396, y: 186, w: 128, h: 96, chainBotY: 394 },
+  intakeCover: { x: 180, y: 466, w: 142, h: 102 },
+  seaCock: { cx: 268, cy: 518, r: 40, x: 218, y: 470, w: 100, h: 96 },
+  pressureCache: { x: 336, y: 516, w: 148, h: 104 },
+  ballastRail: { x1: 318, x2: 562, y: 632, sledW: 118, sledH: 56 },
+  crateBase: { cx: 618, w: 174, h: 108, floorY: 650, anchorX: 618, anchorY: 650 },
+  sheerPin: { x: 548, y: 326, w: 136, h: 28 },
+  sightTube: { x: 724, y: 178, w: 34, h: 464 },
+  clueBoard: { x: 762, y: 178, w: 134, h: 464 },
+  dial: { cx: 1015, cy: 338, r: 78, x: 932, y: 256, w: 166, h: 186 },
+  inclinometer: { cx: 1015, cy: 492, r: 38 },
+  bilgeLocker: { x: 922, y: 548, w: 176, h: 102 },
+  crownHatch: { x: 542, y: 100, w: 196, h: 76, wheelCx: 640, wheelCy: 140, wheelR: 30 },
 };
 
-// Six real tools in strict inventory slot order (1..6).
+// Eight real tools in strict inventory slot order (1..8).
 export const TOOLS = [
   { id: 'wrench', name: 'WRENCH', key: '1', desc: 'Heavy brass spanner for rusted hull bolts.' },
-  { id: 'valveKey', name: 'VALVE KEY', key: '2', desc: 'Square-drive key unlocking the sea-cock intake wheel.' },
+  { id: 'valveKey', name: 'VALVE KEY', key: '2', desc: 'Square-drive key unlocking the sea-cock wheel.' },
   { id: 'boltCutter', name: 'BOLT-CUTTER', key: '3', desc: 'Long-jaw shears built to snip iron tether chains.' },
   { id: 'corkFloat', name: 'CORK FLOAT', key: '4', desc: 'Banded pontoon buoy adding heavy upward lift.' },
-  { id: 'longHook', name: 'LONG HOOK', key: '5', desc: 'Telescoping brass boat-hook for submerged valves.' },
-  { id: 'hatchKey', name: 'HATCH DOG-KEY', key: '6', desc: 'T-bar dog-key releasing the crown escape hatch.' },
+  { id: 'longHook', name: 'LONG HOOK', key: '5', desc: 'Telescoping boat-hook for submerged valves & caches.' },
+  { id: 'ironChock', name: 'IRON CHOCK', key: '6', desc: 'Wedges the sliding ballast sled on tilted deck rails.' },
+  { id: 'hoistCrank', name: 'HOIST CRANK', key: '7', desc: 'Brass gear-crank for the overhead counterweight hoist.' },
+  { id: 'hatchKey', name: 'HATCH KEY', key: '8', desc: 'T-bar dog-key releasing the crown escape hatch.' },
 ];
 
 export const TOOL_BY_ID = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
-
-export const PALETTE = {
-  oceanTop: '#081b2c',
-  oceanBot: '#030b14',
-  brassDark: '#3f2a15',
-  brassMid: '#7d5629',
-  brassLight: '#cfa054',
-  brassBright: '#f6d488',
-  ironDark: '#1b2028',
-  ironMid: '#2e3744',
-  tealWater: '#19c2cc',
-  tealDeep: '#095e72',
-  tealFoam: '#b8ffff',
-  danger: '#ff5247',
-  ok: '#5ef29e',
-  text: '#f5e8cc',
-  muted: '#a49b87',
-};

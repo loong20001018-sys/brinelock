@@ -3,7 +3,7 @@ import { FIXED_DT, HEIGHT, WIDTH } from './constants.js';
 import { createSoundSynth } from './soundSynth.js';
 import { createGameState, stepGameState } from './gameState.js';
 import { drawOceanAndHull } from './hullRenderer.js';
-import { drawForegroundFixtures, drawRoomEntities } from './entityRenderer.js';
+import { drawForegroundFixtures, drawForegroundLabels, drawRoomEntities } from './entityRenderer.js';
 import { drawWaterLayer } from './waterRenderer.js';
 import { drawEffectsLayer } from './fxRenderer.js';
 import { drawHudAndOverlays } from './hudRenderer.js';
@@ -38,6 +38,7 @@ function renderFrame() {
   drawWaterLayer(ctx, state);
   drawForegroundFixtures(ctx, state);
   drawEffectsLayer(ctx, state);
+  drawForegroundLabels(ctx, state);
   ctx.restore();
   drawHudAndOverlays(ctx, state);
 }

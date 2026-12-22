@@ -1,6 +1,7 @@
-// Central BRINELOCK simulation coordinator tying physics, puzzles, tools, FX, and scoring together.
-import { BLOWDOWN_PENALTY_SECONDS, DIAL_CODE, DIAL_EQUALIZE_STOP, FIXTURES, WATER_LEVELS } from './constants.js';
+// Central BRINELOCK simulation coordinator: 5 locks, 8 tools, 5 water levels, bell tilt & ballast sled.
+import { BLOWDOWN_PENALTY_SECONDS, CACHE_PRESSURE_ATM, CROWN_LEVEL, DIAL_CODE, FIXTURES, WATER_LEVELS } from './constants.js';
 import { createWaterSystem, setWaterLevel, stepWaterSystem } from './waterSystem.js';
+import { createTiltSystem, chockBallastSled, stepTiltSystem } from './tiltSystem.js';
 import { createBuoyancySystem, stepBuoyancySystem } from './buoyancySystem.js';
 import { createPressureSystem, stepPressureSystem } from './pressureSystem.js';
 import { airPercent, createOxygenSystem, stepOxygenSystem } from './oxygenSystem.js';
@@ -15,15 +16,15 @@ import { computeNextHint } from './hintSystem.js';
 
 export function createGameState(sound = null) {
   const state = {
-    phase: 'title', // 'title' | 'playing' | 'escaped' | 'failed'
+    phase: 'title',
     showHelp: false,
     shotMode: null,
     elapsed: 0,
     penaltySeconds: 0,
     blowdowns: 0,
     simTime: 0,
-    message: 'Sealed at 32m. Unbolt the sea-cock intake to flood the diving bell and rise toward the crown hatch.',
-    messageTone: 'info', // 'info' | 'good' | 'warn'
+    message: 'Sealed at 32m. Unbolt the sea-cock intake to flood the bell — beware drowning low locks and port list.',
+    messageTone: 'info',
     hintTargetId: null,
     hintPulse: 0,
     hoveredHotspot: null,
@@ -41,6 +42,7 @@ export function createGameState(sound = null) {
     },
 
     water: createWaterSystem(),
+    tilt: createTiltSystem(),
     buoyancy: createBuoyancySystem(),
     pressure: createPressureSystem(),
     oxygen: createOxygenSystem(),
@@ -48,16 +50,13 @@ export function createGameState(sound = null) {
     dialLock: createDialLock(),
     bilgeLocker: createBilgeLocker(),
     buoyCrate: createBuoyCrate(),
+    pressureCache: { opened: false, openAnim: 0, looted: false },
+    chainHoist: { cranked: false, liftAnim: 0, looted: false },
     crownHatch: createCrownHatch(),
     clueBoard: createClueBoard(),
     inventory: createInventoryStore(),
 
-    fx: {
-      bubbles: [],
-      particles: [],
-      bubbleTimer: 0,
-      shake: 0,
-    },
+    fx: { bubbles: [], particles: [], bubbleTimer: 0, shake: 0 },
   };
 
   seedAmbientBubbles(state.fx.bubbles);
@@ -70,9 +69,9 @@ export function resetGameState(state, startPlaying = true) {
   const fresh = createGameState(sound);
   Object.assign(state, fresh);
   state.phase = startPlaying ? 'playing' : 'title';
-  state.message = startPlaying
-    ? 'Dry Deck (Level 0). Take the Wrench, open the wall cabinet, and unbolt the sea-cock intake.'
-    : fresh.message;
+  if (startPlaying) {
+    state.message = 'Dry Deck (L0). Take Wrench [1], open wall cabinet for Valve Key [2], and unbolt the sea-cock intake.';
+  }
 }
 
 function seedAmbientBubbles(bubbles) {
@@ -112,75 +111,72 @@ export function spawnParticles(state, x, y, count, kind = 'splash') {
 }
 
 function syncDerivedSystems(state, dt) {
+  stepTiltSystem(state.tilt, state.water, dt || 1 / 60, dt === 0);
+  state.water.listSlope = state.tilt.visualSlope;
   stepBuoyancySystem(state.buoyancy, state.water, dt || 1 / 60, state.buoyCrate.corkAttached, state.buoyCrate.chained);
   stepPressureSystem(state.pressure, state.water);
   stepOxygenSystem(state.oxygen, state.water, dt, state.phase === 'playing', state.phase === 'escaped');
-  stepSubmersionSystem(state.submersion, state.water, state.buoyancy);
+  stepSubmersionSystem(state.submersion, state.water, state.buoyancy, state.tilt);
   stepClueBoard(state.clueBoard, state.buoyancy.bobber.y, dt || 1 / 60);
   state.dialLock.highlightCode = state.clueBoard.codeRevealed && !state.dialLock.lock1Solved;
 }
 
 export function stepGameState(state, dt) {
   state.simTime += dt;
-  if (state.phase === 'playing' && !state.showHelp) {
-    state.elapsed += dt;
-  }
+  if (state.phase === 'playing' && !state.showHelp) state.elapsed += dt;
 
-  // Room cabinet & valve animations.
-  const targetCab = state.room.cabinetOpen ? 1 : 0;
-  state.room.cabinetAnim += (targetCab - state.room.cabinetAnim) * Math.min(1, dt * 8);
+  state.room.cabinetAnim += ((state.room.cabinetOpen ? 1 : 0) - state.room.cabinetAnim) * Math.min(1, dt * 8);
   if (state.room.seaCockSpinVel > 0.05) {
     state.room.seaCockAngle += state.room.seaCockSpinVel * dt;
     state.room.seaCockSpinVel *= Math.max(0, 1 - dt * 2.6);
   }
 
   stepWaterSystem(state.water, dt);
+  stepTiltSystem(state.tilt, state.water, dt, false);
+  state.water.listSlope = state.tilt.visualSlope;
   stepBuoyancySystem(state.buoyancy, state.water, dt, state.buoyCrate.corkAttached, state.buoyCrate.chained);
   stepPressureSystem(state.pressure, state.water);
   stepOxygenSystem(state.oxygen, state.water, dt, state.phase === 'playing' && !state.showHelp, state.phase === 'escaped');
-  stepSubmersionSystem(state.submersion, state.water, state.buoyancy);
+  stepSubmersionSystem(state.submersion, state.water, state.buoyancy, state.tilt);
   stepClueBoard(state.clueBoard, state.buoyancy.bobber.y, dt);
   stepBilgeLocker(state.bilgeLocker, dt);
   stepCrownHatch(state.crownHatch, dt);
   stepInventoryStore(state.inventory, dt);
 
+  // Lock 3 pressure-cache diaphragm unseals automatically once submerged >= 2.45 ATM.
+  if (state.pressure.cacheDiaphragmOpen && !state.pressureCache.opened) {
+    state.pressureCache.opened = true;
+    spawnParticles(state, FIXTURES.pressureCache.x + 62, FIXTURES.pressureCache.y + 10, 10, 'splash');
+  }
+  state.pressureCache.openAnim += ((state.pressureCache.opened ? 1 : 0) - state.pressureCache.openAnim) * Math.min(1, dt * 6);
+  state.chainHoist.liftAnim += ((state.chainHoist.cranked ? 1 : 0) - state.chainHoist.liftAnim) * Math.min(1, dt * 5);
+
   state.dialLock.highlightCode = state.clueBoard.codeRevealed && !state.dialLock.lock1Solved;
+  stepDialLock(state.dialLock, dt, () => handleDialCommit(state));
 
-  stepDialLock(state.dialLock, dt, () => {
-    handleDialCommit(state);
-  });
-
-  // Check Lock 2 sheer-pin snap from upward buoyancy!
   if (stepBuoyCrate(state.buoyCrate, state.buoyancy.crate, dt)) {
     state.fx.shake = 0.35;
-    spawnParticles(state, FIXTURES.sheerPin.x + 58, FIXTURES.sheerPin.y + 18, 16, 'spark');
+    spawnParticles(state, FIXTURES.sheerPin.x + 64, FIXTURES.sheerPin.y + 18, 16, 'spark');
     spawnParticles(state, state.buoyancy.crate.x, state.water.y, 14, 'splash');
     state.sound?.sheerPinSnap();
-    setMessage(state, 'CRACK! Buoyancy slammed the crate into the sheer-pin catch — click the risen crate for tools!', 'good');
+    setMessage(state, 'LOCK 2 OPEN! Buoyancy snapped the sheer-pin — click crate for Long Hook [5] + Iron Chock [6]!', 'good');
   }
 
-  // Check oxygen depletion fail state.
   if (state.phase === 'playing' && state.oxygen.depleted) {
     state.phase = 'failed';
     state.sound?.fail();
     setMessage(state, 'Air pocket exhausted at Crown depth! Press R to retry from Dry Deck.', 'warn');
   }
 
-  // Hint highlight decay.
   if (state.hintPulse > 0) {
     state.hintPulse = Math.max(0, state.hintPulse - dt * 0.32);
     if (state.hintPulse === 0) state.hintTargetId = null;
   }
-
-  // Screen shake decay.
   state.fx.shake = Math.max(0, state.fx.shake - dt * 1.4);
-
-  // Update rising bubbles & particles.
   stepFx(state, dt);
 }
 
 function stepFx(state, dt) {
-  // Spawn extra inflow bubbles while flooding.
   if (state.water.inflowRate > 0.15) {
     state.fx.bubbleTimer += dt * 18;
     while (state.fx.bubbleTimer >= 1) {
@@ -196,17 +192,13 @@ function stepFx(state, dt) {
       });
     }
   }
-
   for (let i = state.fx.bubbles.length - 1; i >= 0; i--) {
     const b = state.fx.bubbles[i];
     b.y -= b.vy * dt;
     b.wobble += dt * 3.4;
     if (b.inside) {
       if (b.y < state.water.y + 4) {
-        if (b.transient) {
-          state.fx.bubbles.splice(i, 1);
-          continue;
-        }
+        if (b.transient) { state.fx.bubbles.splice(i, 1); continue; }
         b.y = 644;
         b.x = 200 + ((b.x * 1.37 + 91) % 880);
       }
@@ -214,7 +206,6 @@ function stepFx(state, dt) {
       b.y = 700;
     }
   }
-
   for (let i = state.fx.particles.length - 1; i >= 0; i--) {
     const p = state.fx.particles[i];
     p.x += p.vx * dt;
@@ -223,6 +214,16 @@ function stepFx(state, dt) {
     p.life -= dt;
     if (p.life <= 0) state.fx.particles.splice(i, 1);
   }
+}
+
+export function getLockStates(state) {
+  return [
+    state.bilgeLocker.unlocked,
+    state.buoyCrate.sheerPinSnapped,
+    state.pressureCache.looted,
+    state.chainHoist.cranked,
+    state.crownHatch.opened,
+  ];
 }
 
 export function triggerHint(state) {
@@ -237,7 +238,7 @@ export function triggerHint(state) {
 export function triggerBlowdown(state) {
   if (state.phase !== 'playing') return false;
   if (state.water.targetLevel <= 0) {
-    setMessage(state, 'Bell is already dry (Level 0). Nothing to blow down.', 'warn');
+    setMessage(state, 'Bell is already dry (L0). Nothing to blow down.', 'warn');
     state.sound?.tumblerReset();
     return false;
   }
@@ -248,11 +249,7 @@ export function triggerBlowdown(state) {
   state.fx.shake = 0.25;
   spawnParticles(state, 640, state.water.y, 18, 'steam');
   state.sound?.blowdownHiss();
-  setMessage(
-    state,
-    `EMERGENCY BLOWDOWN → ${WATER_LEVELS[nextLevel].short} (+${BLOWDOWN_PENALTY_SECONDS}s time penalty).`,
-    'warn',
-  );
+  setMessage(state, `EMERGENCY BLOWDOWN → ${WATER_LEVELS[nextLevel].short} (eases bell list, +${BLOWDOWN_PENALTY_SECONDS}s).`, 'warn');
   return true;
 }
 
@@ -272,39 +269,33 @@ export function handleDialSetStop(state, stop, commitNow = false) {
 
 export function handleDialCommit(state) {
   if (state.phase !== 'playing') return null;
-
   const canEqualizeHatch = state.crownHatch.dogsUnlocked && !state.crownHatch.opened && state.pressure.equalized;
   const canSolveLock1 = !state.dialLock.lock1Solved && !state.submersion.bilgeLockerSubmerged;
 
   if (!state.dialLock.lock1Solved && state.submersion.bilgeLockerSubmerged && !canEqualizeHatch) {
-    setMessage(state, 'Bilge locker is drowned under water pressure! Press [B] Blowdown to Level 1 first.', 'warn');
+    setMessage(state, 'Bilge locker is drowned! Press [B] Blowdown to Level 1 Ankle first.', 'warn');
     state.sound?.tumblerReset();
     return null;
   }
 
   const res = commitDialStop(state.dialLock, { canSolveLock1, canEqualizeHatch });
-
   if (res.kind === 'equalized') {
     completeEscape(state);
   } else if (res.kind === 'lock1_solved') {
     unlockBilgeLocker(state.bilgeLocker);
     spawnParticles(state, FIXTURES.bilgeLocker.x + 88, FIXTURES.bilgeLocker.y + 8, 14, 'spark');
     state.sound?.lockerPop();
-    setMessage(state, 'LOCK 1 OPEN! Bilge locker popped — click it to take Bolt-Cutter + Cork Float.', 'good');
+    setMessage(state, 'LOCK 1 OPEN! Bilge locker popped — click it for Bolt-Cutter [3] + Cork Float [4].', 'good');
   } else if (res.kind === 'tumbler_match') {
     state.sound?.tumblerMatch(res.count);
-    setMessage(
-      state,
-      `Dial tumbler ${res.count}/${DIAL_CODE.length} latched at stop ${res.stop}.`,
-      'good',
-    );
+    setMessage(state, `Dial tumbler ${res.count}/${DIAL_CODE.length} latched at stop ${res.stop}.`, 'good');
   } else if (res.kind === 'tumbler_reset') {
     state.sound?.tumblerReset();
     setMessage(
       state,
       state.clueBoard.codeRevealed
-        ? `Stop ${res.stop} missed! Tumblers reset — align code ${DIAL_CODE.join(' → ')} in order.`
-        : `Stop ${res.stop} missed! Flood to Level 1 Ankle so the sight-tube bobber reveals the 3-stop code.`,
+        ? `Stop ${res.stop} missed! Tumblers reset — enter ${DIAL_CODE.join(' → ')} in order.`
+        : `Stop ${res.stop} missed! Flood to L1 Ankle so the sight-tube bobber reveals the code.`,
       'warn',
     );
   }
@@ -315,13 +306,12 @@ function completeEscape(state) {
   blowCrownHatch(state.crownHatch);
   state.phase = 'escaped';
   state.fx.shake = 0.55;
-  spawnParticles(state, 640, 145, 28, 'steam');
-  spawnParticles(state, 640, 145, 20, 'splash');
+  spawnParticles(state, 640, 145, 26, 'steam');
+  spawnParticles(state, 640, 145, 18, 'splash');
   state.sound?.hatchBlow();
-  setMessage(state, 'CROWN HATCH BLOWN OPEN! Light floods the bell — you ascend to the surface!', 'good');
+  setMessage(state, 'LOCK 5 OPEN! Crown hatch equalized & blown — you ascend into open ocean light!', 'good');
 }
 
-/** Executes interaction with a named room hotspot. Forgiving auto-use for owned tools. */
 export function interactHotspot(state, hotspotId) {
   if (state.phase !== 'playing') return false;
 
@@ -331,7 +321,7 @@ export function interactHotspot(state, hotspotId) {
       state.room.wrenchTaken = true;
       addTool(state.inventory, 'wrench', true);
       state.sound?.pickup();
-      setMessage(state, 'Picked up WRENCH [1]. Heavy brass spanner ready for rusted hull bolts.', 'good');
+      setMessage(state, 'Picked up WRENCH [1]. Heavy brass spanner ready for rusted intake bolts.', 'good');
       return true;
     }
 
@@ -343,7 +333,7 @@ export function interactHotspot(state, hotspotId) {
       if (!state.room.cabinetOpen) {
         state.room.cabinetOpen = true;
         state.sound?.clank();
-        setMessage(state, 'Wall cabinet swung open — a square brass VALVE KEY gleams inside. Click to take it.', 'info');
+        setMessage(state, 'Wall cabinet opened — a square brass VALVE KEY gleams inside. Click to take it.', 'info');
         return true;
       }
       if (!state.room.valveKeyTaken) {
@@ -358,49 +348,51 @@ export function interactHotspot(state, hotspotId) {
 
     case 'intakeCover': {
       if (state.room.intakeCoverOpen) return false;
-      const check = resolveToolForTarget(state.inventory, 'wrench');
-      if (!check.ok) {
+      if (!resolveToolForTarget(state.inventory, 'wrench').ok) {
         state.sound?.tumblerReset();
-        setMessage(state, 'The intake cover is bolted tight. Grab the Wrench from the upper-left hook.', 'warn');
+        setMessage(state, 'Intake cover is bolted tight. Take the Wrench [1] from the upper-left wall hook.', 'warn');
         return false;
       }
       state.room.intakeCoverOpen = true;
       markToolDeployed(state.inventory, 'wrench');
       spawnParticles(state, FIXTURES.seaCock.cx, FIXTURES.seaCock.cy, 12, 'spark');
       state.sound?.clank();
-      setMessage(state, 'Unbolted the intake grate with the Wrench! The locked sea-cock wheel is now exposed.', 'good');
+      setMessage(state, 'Unbolted the intake cover! Unlock the exposed sea-cock wheel with Valve Key [2].', 'good');
       return true;
     }
 
     case 'seaCock': {
       if (!state.room.seaCockUnlocked) {
-        const check = resolveToolForTarget(state.inventory, 'valveKey');
-        if (!check.ok) {
+        if (!resolveToolForTarget(state.inventory, 'valveKey').ok) {
           state.sound?.tumblerReset();
-          setMessage(state, 'Sea-cock wheel is dogged shut. Find the Valve Key in the wall cabinet.', 'warn');
+          setMessage(state, 'Sea-cock wheel is dogged shut. Find the Valve Key [2] in the wall cabinet.', 'warn');
           return false;
         }
         state.room.seaCockUnlocked = true;
         markToolDeployed(state.inventory, 'valveKey');
         state.room.seaCockSpinVel = 4.5;
         state.sound?.clank();
-        setMessage(state, 'Unlocked the sea-cock wheel with the Valve Key! Click the wheel to flood the bell.', 'good');
+        setMessage(state, 'Unlocked sea-cock wheel! Click it to flood to L1 Ankle.', 'good');
         return true;
       }
 
-      if (state.water.targetLevel >= 3) {
-        setMessage(state, 'Bell is already flooded to Level 3 Crown. Equalize and blow the crown hatch!', 'info');
+      if (state.submersion.seaCockBlocked) {
+        state.sound?.tumblerReset();
+        setMessage(state, `PORT LIST ${state.tilt.listDeg.toFixed(1)}°! Unchocked Ballast Sled jammed the sea-cock! Press [B] Blowdown to ease tilt and chock sled.`, 'warn');
+        return false;
+      }
+
+      if (state.water.targetLevel >= CROWN_LEVEL) {
+        setMessage(state, 'Bell is already at L4 Crown depth. Equalize & blow the Crown Hatch!', 'info');
         return false;
       }
 
       if (state.submersion.seaCockSubmerged) {
-        const check = resolveToolForTarget(state.inventory, 'longHook');
-        if (!check.ok) {
+        if (!resolveToolForTarget(state.inventory, 'longHook').ok) {
           state.sound?.tumblerReset();
-          setMessage(state, 'Sea-cock wheel is submerged beneath the brine! You need the Long Hook from the buoy-crate.', 'warn');
+          setMessage(state, 'Sea-cock wheel is submerged! Retrieve Long Hook [5] from the risen buoy-crate.', 'warn');
           return false;
         }
-        markToolDeployed(state.inventory, 'longHook');
       }
 
       const nextLevel = state.water.targetLevel + 1;
@@ -411,51 +403,128 @@ export function interactHotspot(state, hotspotId) {
       state.sound?.floodRush();
 
       if (nextLevel === 1) {
-        setMessage(state, 'Flooding to Level 1 ANKLE! Watch the cork bobber rise along the stenciled depth marks.', 'good');
+        setMessage(state, 'Flooding to L1 ANKLE (2.5° list)! Sight-tube bobber rises to align Lock 1 code.', 'good');
       } else if (nextLevel === 2) {
-        const warnBilge = !state.bilgeLocker.looted ? ' Warning: bilge locker is drowning — press [B] Blowdown to recover!' : '';
-        setMessage(state, `Flooding to Level 2 WAIST! Low intake valve submerges as buoyant lift rises.${warnBilge}`, warnBilge ? 'warn' : 'good');
+        const warn = !state.bilgeLocker.looted ? ' Bilge locker drowning — [B] Blowdown recovers!' : ' Bell lists 5° — Ballast Sled sliding onto Lock 3 cache!';
+        setMessage(state, `Flooding to L2 WAIST (2.7 ATM)!${warn}`, !state.bilgeLocker.looted ? 'warn' : 'good');
       } else if (nextLevel === 3) {
-        setMessage(state, 'Flooding to Level 3 CROWN! Air pocket compressing — pressure equalizing at the crown hatch!', 'warn');
+        const sledWarn = !state.tilt.chocked ? ' WARNING: Unchocked sled slamming port under 7.5° list!' : ' Crate rising to Lock 4 Counterweight Hoist!';
+        setMessage(state, `Flooding to L3 CHEST (7.5° list, 3.5 ATM)!${sledWarn}`, !state.tilt.chocked ? 'warn' : 'good');
+      } else {
+        setMessage(state, 'Flooding to L4 CROWN (9.5° list, 4.2 ATM EQ)! Air pocket compressing — unlock Lock 5 Crown Hatch!', 'warn');
       }
       return true;
     }
 
-    case 'clueBoard': {
-      if (state.clueBoard.codeRevealed) {
-        setMessage(state, `Plimsoll sight-tube aligns at ANKLE: Lock 1 dial code is ${DIAL_CODE.join(' → ')}. Crown equalize mark is ${DIAL_EQUALIZE_STOP} (EQ).`, 'good');
-      } else {
-        setMessage(state, 'Glass sight-tube beside stenciled bulkhead depth markings. Flood to Level 1 Ankle to align the cork bobber.', 'info');
+    case 'ballastSled': {
+      if (state.tilt.chocked) {
+        setMessage(state, 'Ballast Sled is chocked starboard — floor cache and sea-cock remain clear even at 9.5° list.', 'info');
+        return false;
       }
+      if (state.submersion.seaCockBlocked) {
+        state.sound?.tumblerReset();
+        setMessage(state, `Bell list is ${state.tilt.listDeg.toFixed(1)}° — sled is jammed hard port! Press [B] Blowdown to L2 Waist so you can wedge it clear.`, 'warn');
+        return false;
+      }
+      if (!resolveToolForTarget(state.inventory, 'ironChock').ok) {
+        state.sound?.tumblerReset();
+        setMessage(state, 'Heavy iron Ballast Sled rolls with bell list! Grab the Iron Chock [6] from Lock 2 Buoy-Crate.', 'warn');
+        return false;
+      }
+      chockBallastSled(state.tilt);
+      markToolDeployed(state.inventory, 'ironChock');
+      spawnParticles(state, state.tilt.sledX, FIXTURES.ballastRail.y - 14, 14, 'spark');
+      state.sound?.clank();
+      setMessage(state, 'Chocked Ballast Sled starboard with Iron Chock [6]! Lock 3 Floor Pressure-Cache & Sea-Cock are clear.', 'good');
+      return true;
+    }
+
+    case 'pressureCache': {
+      if (state.pressureCache.looted) {
+        setMessage(state, 'Lock 3 Floor Pressure-Cache is empty.', 'info');
+        return false;
+      }
+      if (state.submersion.cacheBlocked) {
+        state.sound?.tumblerReset();
+        setMessage(
+          state,
+          state.submersion.seaCockBlocked
+            ? 'Ballast Sled jammed over Lock 3 Cache under heavy tilt! Press [B] Blowdown then wedge sled with Iron Chock [6].'
+            : 'Ballast Sled slid onto Lock 3 Cache under 5° list! Click the sled with Iron Chock [6] to wedge it clear.',
+          'warn',
+        );
+        return false;
+      }
+      if (!state.pressure.cacheDiaphragmOpen) {
+        state.sound?.tumblerReset();
+        setMessage(state, `Lock 3 Pressure-Cache sealed: diaphragm needs ≥${CACHE_PRESSURE_ATM.toFixed(1)} ATM (flood to L2 Waist).`, 'warn');
+        return false;
+      }
+      if (!resolveToolForTarget(state.inventory, 'longHook').ok) {
+        state.sound?.tumblerReset();
+        setMessage(state, 'Lock 3 Pressure-Cache is unsealed underwater — use Long Hook [5] to fish out the Hoist Crank.', 'warn');
+        return false;
+      }
+      state.pressureCache.looted = true;
+      addTool(state.inventory, 'hoistCrank', true);
+      spawnParticles(state, FIXTURES.pressureCache.x + 62, FIXTURES.pressureCache.y + 20, 12, 'splash');
+      state.sound?.pickup();
+      setMessage(state, 'LOCK 3 CLEARED! Fished out HOIST CRANK [7] — flood to L3 Chest to reach Lock 4 Chain-Hoist!', 'good');
+      return true;
+    }
+
+    case 'chainHoist': {
+      if (state.chainHoist.looted) {
+        setMessage(state, 'Lock 4 Counterweight Chain-Hoist gate is raised open.', 'info');
+        return false;
+      }
+      if (!state.submersion.hoistReachable) {
+        state.sound?.tumblerReset();
+        setMessage(state, 'Lock 4 Counterweight Hoist is too high! Flood to L3 Chest so the floating crate lifts you up.', 'warn');
+        return false;
+      }
+      if (!resolveToolForTarget(state.inventory, 'hoistCrank').ok) {
+        state.sound?.tumblerReset();
+        setMessage(state, 'Hoist gear socket is bare. Fish the Hoist Crank [7] from Lock 3 submerged Pressure-Cache.', 'warn');
+        return false;
+      }
+      state.chainHoist.cranked = true;
+      state.chainHoist.looted = true;
+      markToolDeployed(state.inventory, 'hoistCrank');
+      addTool(state.inventory, 'hatchKey', true);
+      spawnParticles(state, FIXTURES.chainHoist.x + 60, FIXTURES.chainHoist.y + 44, 14, 'spark');
+      state.sound?.lockerPop();
+      setMessage(state, 'LOCK 4 CLEARED! Counterweight raised — took HATCH DOG-KEY [8]! Flood to L4 Crown for Lock 5!', 'good');
+      return true;
+    }
+
+    case 'clueBoard': {
+      setMessage(
+        state,
+        state.clueBoard.codeRevealed
+          ? `Plimsoll Marks: L1 Ankle = ${DIAL_CODE.join(' · ')}, L2 Waist = Pin+Cache, L3 Chest = Hoist, L4 Crown = 12 EQ.`
+          : 'Stenciled Plimsoll Depth Marks beside sight-tube. Flood to L1 Ankle to align the bobber.',
+        state.clueBoard.codeRevealed ? 'good' : 'info',
+      );
       state.sound?.dialClick();
       return true;
     }
 
     case 'bilgeLocker': {
-      if (state.bilgeLocker.looted) {
-        setMessage(state, 'Floor bilge locker is empty.', 'info');
-        return false;
-      }
+      if (state.bilgeLocker.looted) { setMessage(state, 'Lock 1 Bilge Locker is empty.', 'info'); return false; }
       if (state.submersion.bilgeLockerSubmerged) {
         state.sound?.tumblerReset();
-        setMessage(state, 'Bilge locker is DROWNED under sea pressure! Press [B] Blowdown to drop water back to Level 1.', 'warn');
+        setMessage(state, 'Bilge Locker is DROWNED! Press [B] Blowdown to drop water back to L1 Ankle.', 'warn');
         return false;
       }
       if (!state.bilgeLocker.unlocked) {
         state.sound?.tumblerReset();
-        setMessage(
-          state,
-          state.clueBoard.codeRevealed
-            ? `Bilge locker is linked to the brass dial. Enter stops ${DIAL_CODE.join(' → ')} in order.`
-            : 'Bilge locker is sealed by the rotary dial. Flood to Level 1 Ankle to read the sight-tube code.',
-          'warn',
-        );
+        setMessage(state, state.clueBoard.codeRevealed ? `Enter ${DIAL_CODE.join(' → ')} on the rotary dial to pop Lock 1.` : 'Sealed by rotary dial. Flood to L1 Ankle for sight-tube code.', 'warn');
         return false;
       }
-      const gained = lootBilgeLocker(state.bilgeLocker);
-      for (const id of gained) addTool(state.inventory, id, id === 'boltCutter');
+      for (const id of lootBilgeLocker(state.bilgeLocker)) addTool(state.inventory, id, id === 'boltCutter');
       state.sound?.pickup();
-      setMessage(state, 'Took BOLT-CUTTER [3] and CORK FLOAT [4]! Snip the crate chain and strap on the float.', 'good');
+      setMessage(state, 'Took BOLT-CUTTER [3] + CORK FLOAT [4]! Snip crate chain and strap on the float.', 'good');
       return true;
     }
 
@@ -463,52 +532,47 @@ export function interactHotspot(state, hotspotId) {
       if (!state.buoyCrate.chained) return false;
       if (state.submersion.crateChainSubmerged) {
         state.sound?.tumblerReset();
-        setMessage(state, 'The iron crate chain is submerged! Press [B] Blowdown to Level 1 to reach it.', 'warn');
+        setMessage(state, 'Crate chain is underwater! Press [B] Blowdown to L1 Ankle to snip it.', 'warn');
         return false;
       }
-      const check = resolveToolForTarget(state.inventory, 'boltCutter');
-      if (!check.ok) {
+      if (!resolveToolForTarget(state.inventory, 'boltCutter').ok) {
         state.sound?.tumblerReset();
-        setMessage(state, 'Thick iron chain tethers the crate to the floor. Find the Bolt-Cutter inside Lock 1.', 'warn');
+        setMessage(state, 'Heavy iron chain tethers the crate. Get Bolt-Cutter [3] from Lock 1 Bilge Locker.', 'warn');
         return false;
       }
       cutCrateChain(state.buoyCrate);
       markToolDeployed(state.inventory, 'boltCutter');
       spawnParticles(state, FIXTURES.crateBase.cx, 620, 14, 'spark');
       state.sound?.chainSnip();
-      setMessage(state, 'Snipped the tether chain! The oak crate is still too heavy to float high — strap on the Cork Float.', 'good');
+      setMessage(state, 'Snipped tether chain! Strap Cork Float [4] onto the crate for buoyant lift.', 'good');
       return true;
     }
 
     case 'buoyCrate': {
       if (state.buoyCrate.looted) {
-        setMessage(state, 'The floating buoy-crate serves as your high-water platform up to the crown hatch.', 'info');
+        setMessage(state, 'Floating Buoy-Crate acts as your platform up to Lock 4 Hoist (L3) and Lock 5 Hatch (L4).', 'info');
         return false;
       }
       if (state.buoyCrate.sheerPinSnapped) {
-        const gained = lootBuoyCrate(state.buoyCrate);
-        for (const id of gained) addTool(state.inventory, id, id === 'longHook');
+        for (const id of lootBuoyCrate(state.buoyCrate)) addTool(state.inventory, id, id === 'ironChock');
         state.sound?.pickup();
-        setMessage(state, 'LOCK 2 CLEARED! Took HATCH DOG-KEY [6] + LONG HOOK [5]. Hook the submerged sea-cock valve!', 'good');
+        setMessage(state, 'Took LONG HOOK [5] + IRON CHOCK [6]! Wedge the Ballast Sled before opening Lock 3 Cache.', 'good');
         return true;
       }
-      if (state.buoyCrate.chained) {
-        return interactHotspot(state, 'crateChain');
-      }
+      if (state.buoyCrate.chained) return interactHotspot(state, 'crateChain');
       if (!state.buoyCrate.corkAttached) {
-        const check = resolveToolForTarget(state.inventory, 'corkFloat');
-        if (!check.ok) {
+        if (!resolveToolForTarget(state.inventory, 'corkFloat').ok) {
           state.sound?.tumblerReset();
-          setMessage(state, 'Heavy iron-bound crate sinks without extra buoyancy. Get the Cork Float from the bilge locker.', 'warn');
+          setMessage(state, 'Heavy oak crate sinks without Cork Float [4] from Lock 1.', 'warn');
           return false;
         }
         attachCorkFloat(state.buoyCrate);
         markToolDeployed(state.inventory, 'corkFloat');
         state.sound?.clank();
-        setMessage(state, 'Strapped the CORK FLOAT onto the crate! Flood to Level 2 Waist so buoyancy snaps its sheer-pin.', 'good');
+        setMessage(state, 'Strapped CORK FLOAT [4] to crate! Flood to L2 Waist to snap the sheer-pin.', 'good');
         return true;
       }
-      setMessage(state, 'Crate is rigged with the Cork Float. Turn the sea-cock wheel to flood to Level 2 Waist!', 'info');
+      setMessage(state, 'Crate rigged with Cork Float — turn the sea-cock wheel to flood to L2 Waist!', 'info');
       return true;
     }
 
@@ -516,24 +580,20 @@ export function interactHotspot(state, hotspotId) {
       if (state.crownHatch.opened) return false;
       if (!state.pressure.equalized || !state.submersion.hatchReachable) {
         state.sound?.tumblerReset();
-        setMessage(
-          state,
-          `Crown hatch is out of reach and pinned by ${state.pressure.deltaAtm.toFixed(1)} ATM sea pressure. Flood to Level 3 Crown!`,
-          'warn',
-        );
+        setMessage(state, `Lock 5 Crown Hatch pinned by Seal Δ${state.pressure.deltaAtm.toFixed(1)} ATM. Flood to L4 Crown!`, 'warn');
         return false;
       }
       if (!state.crownHatch.dogsUnlocked) {
-        const check = resolveToolForTarget(state.inventory, 'hatchKey');
-        if (!check.ok) {
+        if (!resolveToolForTarget(state.inventory, 'hatchKey').ok) {
           state.sound?.tumblerReset();
-          setMessage(state, 'Crown hatch dogs are locked! Retrieve the Hatch Dog-Key from the buoy-crate.', 'warn');
+          setMessage(state, 'Crown hatch dogs locked! Get Hatch Dog-Key [8] from Lock 4 Counterweight Hoist at L3 Chest.', 'warn');
           return false;
         }
         unlockHatchDogs(state.crownHatch);
         markToolDeployed(state.inventory, 'hatchKey');
+        markToolDeployed(state.inventory, 'longHook');
         state.sound?.clank();
-        setMessage(state, 'Hatch dogs released! Spin the Crown Hatch wheel (or set Rotary Dial to 12 · EQ) to blow open!', 'good');
+        setMessage(state, 'Hatch dogs released! Spin the Crown Hatch wheel (or set Dial to 12 · EQ) to blow open!', 'good');
         return true;
       }
       completeEscape(state);
@@ -552,8 +612,8 @@ export function totalTimeSeconds(state) {
 export function computeGrade(state) {
   const air = airPercent(state.oxygen);
   const secs = totalTimeSeconds(state);
-  if (state.blowdowns === 0 && air >= 24 && secs <= 180) return 'S';
-  if (state.blowdowns <= 1 && air >= 15 && secs <= 280) return 'A';
-  if (state.blowdowns <= 2 && air >= 8) return 'B';
+  if (state.blowdowns === 0 && air >= 20 && secs <= 240) return 'S';
+  if (state.blowdowns <= 1 && air >= 12 && secs <= 340) return 'A';
+  if (state.blowdowns <= 2 && air >= 6) return 'B';
   return 'C';
 }

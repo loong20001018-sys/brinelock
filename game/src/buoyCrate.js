@@ -1,4 +1,4 @@
-// Lock 2: Tethered buoy-crate + sheer-pin catch; yields Hatch Dog-Key + Long Hook.
+// Lock 2: Tethered buoy-crate + sheer-pin catch; yields Long Hook + Iron Chock.
 import { FIXTURES } from './constants.js';
 
 export function createBuoyCrate() {
@@ -27,7 +27,7 @@ export function attachCorkFloat(crateState) {
 export function lootBuoyCrate(crateState) {
   if (!crateState.sheerPinSnapped || crateState.looted) return [];
   crateState.looted = true;
-  return ['hatchKey', 'longHook'];
+  return ['longHook', 'ironChock'];
 }
 
 /**
