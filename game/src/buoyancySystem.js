@@ -35,8 +35,8 @@ export function createBuoyancySystem() {
 export function stepBuoyancySystem(buoy, water, dt, crateHasCork, crateChained) {
   const c = buoy.crate;
   c.tethered = crateChained;
-  // With Cork Float strapped on, ~60-64% of the crate rides proudly above the meniscus.
-  c.buoyancyRatio = crateHasCork ? 2.95 : 0.34;
+  // With Cork Float strapped on, ~58-60% of the crate rides proudly above the meniscus.
+  c.buoyancyRatio = crateHasCork ? 2.48 : 0.34;
 
   const halfH = c.h / 2;
   const floorCenterY = BELL.floorY - halfH;

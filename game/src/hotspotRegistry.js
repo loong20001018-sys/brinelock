@@ -1,6 +1,7 @@
-// Declarative hit-testing and contextual hover labels for all 5 locks and room fixtures.
+// Declarative hit-testing (with inverse bell-tilt transform) and hover labels for all 5 locks.
 import { CROWN_LEVEL, FIXTURES } from './constants.js';
 import { hasTool } from './inventoryStore.js';
+import { screenToBell } from './tiltSystem.js';
 
 function inRect(px, py, r) {
   return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
@@ -61,10 +62,12 @@ export function getRoomHotspots(state) {
   return list;
 }
 
+/** Hit-tests room hotspots in screen/logical coordinates by inverse-transforming into tilted bell space. */
 export function hitTestHotspot(state, px, py) {
+  const local = screenToBell(px, py, state.tilt);
   for (const h of getRoomHotspots(state)) {
-    if (h.circle && inCircle(px, py, h.circle.cx, h.circle.cy, h.circle.r)) return h;
-    if (!h.circle && inRect(px, py, h.rect)) return h;
+    if (h.circle && inCircle(local.x, local.y, h.circle.cx, h.circle.cy, h.circle.r)) return h;
+    if (!h.circle && inRect(local.x, local.y, h.rect)) return h;
   }
   return null;
 }

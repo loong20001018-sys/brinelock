@@ -4,9 +4,9 @@ export const WIDTH = 1280;
 export const HEIGHT = 800;
 export const FIXED_DT = 1 / 60;
 
-export const HUD_TOP_H = 58;
-export const MSG_BAR_Y = 58;
-export const MSG_BAR_H = 34;
+export const HUD_TOP_H = 62;
+export const MSG_BAR_Y = 62;
+export const MSG_BAR_H = 30;
 export const INV_BAR_Y = 688;
 export const INV_BAR_H = 112;
 
@@ -33,8 +33,8 @@ export const BELL = {
 export const WATER_LEVELS = [
   { level: 0, name: 'DRY', short: 'L0 DRY', y: 648, airFraction: 1.0, pressureAtm: 1.0, listDeg: 0.0 },
   { level: 1, name: 'ANKLE', short: 'L1 ANKLE', y: 576, airFraction: 0.84, pressureAtm: 1.8, listDeg: 2.5 },
-  { level: 2, name: 'WAIST', short: 'L2 WAIST', y: 434, airFraction: 0.66, pressureAtm: 2.7, listDeg: 5.0 },
-  { level: 3, name: 'CHEST', short: 'L3 CHEST', y: 318, airFraction: 0.48, pressureAtm: 3.5, listDeg: 7.5 },
+  { level: 2, name: 'WAIST', short: 'L2 WAIST', y: 456, airFraction: 0.66, pressureAtm: 2.7, listDeg: 5.0 },
+  { level: 3, name: 'CHEST', short: 'L3 CHEST', y: 376, airFraction: 0.48, pressureAtm: 3.5, listDeg: 7.5 },
   { level: 4, name: 'CROWN', short: 'L4 CROWN', y: 216, airFraction: 0.32, pressureAtm: 4.2, listDeg: 9.5 },
 ];
 
@@ -56,8 +56,8 @@ export const FIXTURES = {
   seaCock: { cx: 268, cy: 518, r: 40, x: 218, y: 470, w: 100, h: 96 },
   pressureCache: { x: 336, y: 516, w: 148, h: 104 },
   ballastRail: { x1: 318, x2: 562, y: 632, sledW: 118, sledH: 56 },
-  crateBase: { cx: 618, w: 174, h: 108, floorY: 650, anchorX: 618, anchorY: 650 },
-  sheerPin: { x: 548, y: 326, w: 136, h: 28 },
+  crateBase: { cx: 616, w: 192, h: 108, floorY: 650, anchorX: 616, anchorY: 650 },
+  sheerPin: { x: 548, y: 352, w: 136, h: 28 },
   sightTube: { x: 724, y: 178, w: 34, h: 464 },
   clueBoard: { x: 762, y: 178, w: 134, h: 464 },
   dial: { cx: 1015, cy: 338, r: 78, x: 932, y: 256, w: 166, h: 186 },

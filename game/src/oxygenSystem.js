@@ -36,7 +36,8 @@ export function stepOxygenSystem(oxygen, water, dt, activePlay, escaped) {
   const effective = Math.max(0, Math.min(1, pocketBase - oxygen.crownConsumed));
   oxygen.airFraction = effective;
   oxygen.depleted = effective <= 0.001;
-  oxygen.warningIntensity = effective < 0.28 && !escaped ? Math.min(1, (0.28 - effective) / 0.22) : 0;
+  // Subtle red danger vignette begins under 50% air (L3 Chest+) and intensifies strongly under 30%.
+  oxygen.warningIntensity = effective < 0.50 && !escaped ? Math.min(1, (0.50 - effective) / 0.42 + 0.22) : 0;
 }
 
 export function airPercent(oxygen) {

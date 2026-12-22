@@ -24,7 +24,7 @@ export function stepSubmersionSystem(sub, water, buoy, tilt) {
   sub.cabinetSubmerged = depthBelowWater(water, FIXTURES.wallCabinet.y + FIXTURES.wallCabinet.h * 0.5) > 20;
 
   // Lock 4 Counterweight Chain-Hoist reachable once crate floats up to Level 3 CHEST!
-  sub.hoistReachable = buoy.crate.y <= 345;
+  sub.hoistReachable = buoy.crate.y <= 395;
   // Lock 5 Crown Hatch reachable once crate floats up to Level 4 CROWN!
   sub.hatchReachable = buoy.crate.y <= 255;
 

@@ -1,5 +1,5 @@
 // Draws all interactive diving-bell fixtures: Locks 1-5, tools, ballast sled, inclinometer, sight-tube, and dial.
-import { CROWN_LEVEL, DIAL_CODE, DIAL_EQUALIZE_STOP, FIXTURES } from './constants.js';
+import { BELL, CROWN_LEVEL, DIAL_CODE, DIAL_EQUALIZE_STOP, FIXTURES } from './constants.js';
 import { DEPTH_MARKINGS } from './clueBoard.js';
 import { traceBellInteriorPath } from './hullRenderer.js';
 
@@ -39,7 +39,7 @@ export function drawRoomEntities(ctx, state) {
   drawCrownHatch(ctx, state);
 }
 
-/** High-readability bulkhead gauges rendered above water tint (before FX). */
+/** Bulkhead gauges + hero brass-helmet diver above water tint. */
 export function drawForegroundFixtures(ctx, state) {
   ctx.save();
   traceBellInteriorPath(ctx);
@@ -47,13 +47,11 @@ export function drawForegroundFixtures(ctx, state) {
   drawSightTubeAndClueBoard(ctx, state);
   drawRotaryDial(ctx, state);
   drawInclinometer(ctx, state);
+  drawDiver(ctx, state);
   ctx.restore();
 }
 
-/**
- * Draws ALL fixture plaques & labels AFTER water + FX layers so bubbles and water tint
- * never garble or wash out any label in any shot.
- */
+/** Fixture plaques drawn after water+FX so bubbles/tint never garble labels. */
 export function drawForegroundLabels(ctx, state) {
   ctx.save();
   traceBellInteriorPath(ctx);
@@ -281,25 +279,27 @@ function drawChainHoist(ctx, state) {
   const ch = state.chainHoist;
   const liftPx = ch.liftAnim * 46;
   const chainX = f.x + 32;
-  const weightY = f.chainBotY - liftPx;
+  const pivotY = f.y + f.h - 10;
+  const chainLen = Math.max(46, f.chainBotY - pivotY - liftPx);
 
-  // Twin heavy hanging iron chains descending clearly from hoist pulley into chamber.
-  ctx.strokeStyle = '#b4c2d0';
+  // Plumb vertical hanging chain (counter-rotated for gravity).
+  ctx.save();
+  ctx.translate(chainX, pivotY);
+  ctx.rotate(-state.tilt.renderAngleRad);
+  ctx.strokeStyle = '#b8c6d4';
   ctx.lineWidth = 4.5;
   ctx.setLineDash([7, 4]);
   ctx.beginPath();
-  ctx.moveTo(chainX - 8, f.y + f.h - 10);
-  ctx.lineTo(chainX - 8, weightY - 32);
-  ctx.moveTo(chainX + 8, f.y + f.h - 10);
-  ctx.lineTo(chainX + 8, weightY - 32);
+  ctx.moveTo(-8, 0); ctx.lineTo(-8, chainLen - 32);
+  ctx.moveTo(8, 0); ctx.lineTo(8, chainLen - 32);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Large hanging riveted iron counterweight block with brass lift ring.
-  dot(ctx, chainX, weightY - 36, 7, null, '#e5b865', 3);
-  box(ctx, chainX - 24, weightY - 32, 48, 36, '#4c5966', '#14191f', 2.4);
-  box(ctx, chainX - 20, weightY - 28, 40, 8, '#d49d44');
-  txt(ctx, '200 KG', chainX, weightY - 6, '#f4e6c6', 'bold 9px monospace');
+  dot(ctx, 0, chainLen - 36, 7, null, '#e5b865', 3);
+  box(ctx, -24, chainLen - 32, 48, 36, '#4c5966', '#14191f', 2.4);
+  box(ctx, -20, chainLen - 28, 40, 8, '#d49d44');
+  txt(ctx, '200 KG', 0, chainLen - 6, '#f4e6c6', 'bold 9px monospace');
+  ctx.restore();
 
   // Main overhead brass-framed hoist housing box (dry above L3 waterline!).
   box(ctx, f.x, f.y, f.w, f.h - 12, '#2f3a45', ch.cranked ? '#6ef7aa' : '#d6a452', 2.8);
@@ -308,8 +308,165 @@ function drawChainHoist(ctx, state) {
   dot(ctx, gx, gy, 19, '#d19e4b', '#241709', 2.2);
   box(ctx, gx - 5, gy - 5, 10, 10, ch.cranked ? '#6ef7aa' : '#1b2028');
 
-  box(ctx, f.x + 12, f.y + 14 - ch.liftAnim * 16, 56, 46, '#755125', '#1b1208', 2);
-  if (ch.cranked) txt(ctx, 'RAISED ✓', f.x + 40, f.y + 42, '#73ffae', 'bold 10px monospace');
+  // Counterweight gate window + gleaming golden Hatch Dog-Key glinting inside!
+  box(ctx, f.x + 12, f.y + 14, 56, 46, '#1c242c', '#1b1208', 2);
+  if (!ch.looted) {
+    // Gleaming golden Hatch Dog-Key hanging behind vertical brass gate bars.
+    const kx = f.x + 40;
+    const ky = f.y + 38;
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.rotate(-0.35);
+    box(ctx, -16, -4, 32, 7, '#ffe278', '#2c1a06', 1.6);
+    dot(ctx, -15, 0, 7, '#ffe278', '#2c1a06', 1.6);
+    box(ctx, 10, -10, 6, 20, '#ffe278', '#2c1a06', 1.6);
+    ctx.restore();
+    // Bright star glint so the key reads instantly at thumbnail size!
+    ctx.strokeStyle = '#fff9d6';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(kx + 10, ky - 16); ctx.lineTo(kx + 10, ky - 2);
+    ctx.moveTo(kx + 3, ky - 9); ctx.lineTo(kx + 17, ky - 9);
+    ctx.stroke();
+  }
+  // Sliding brass gate bars lifting upward as cranked.
+  const gateH = Math.max(8, 46 * (1 - ch.liftAnim * 0.78));
+  ctx.strokeStyle = '#c89444';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(f.x + 22 + i * 16, f.y + 14);
+    ctx.lineTo(f.x + 22 + i * 16, f.y + 14 + gateH);
+    ctx.stroke();
+  }
+  if (ch.cranked) txt(ctx, 'RAISED ✓', f.x + 40, f.y + 44, '#73ffae', 'bold 10px monospace');
+}
+
+  // Hero Mark V diver (~176-204px tall, 72px helmet).
+function drawDiver(ctx, state) {
+  const c = state.buoyancy.crate;
+  const ridingCrate = c.floating && state.water.targetLevel >= 2;
+  const atChest = state.water.targetLevel === 3 && ridingCrate;
+  const atCrown = state.water.targetLevel >= 4 && ridingCrate;
+
+  // Boots plant flush on crate top (L3) or left-of-center deck (L0/L1).
+  const dx = ridingCrate ? (atChest ? c.x - 16 : c.x - 8) : 464;
+  const feetY = ridingCrate ? Math.max(280, c.y - c.h * 0.5 + 4) : BELL.floorY - 4;
+  const totalH = ridingCrate ? (atCrown ? 148 : 176) : 204;
+  const headR = ridingCrate ? (atCrown ? 28 : 35) : 36;
+  const headY = feetY - totalH + headR;
+  const torsoY = headY + headR - 2;
+  const torsoH = Math.max(44, (feetY - torsoY) * 0.56);
+  const hipY = torsoY + torsoH - 4;
+
+  ctx.save();
+  // Gentle air-dome umbilical hose.
+  ctx.strokeStyle = '#1b2229';
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  if (ridingCrate) {
+    ctx.moveTo(dx + headR - 6, headY - 8);
+    ctx.quadraticCurveTo(dx + headR + 42, headY - 30, 692, BELL.crownY + 12);
+  } else {
+    ctx.moveTo(dx - 16, headY - headR + 6);
+    ctx.quadraticCurveTo(dx - 44, (headY + 234) * 0.5, dx - 28, 234);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#cfa052';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([6, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Canvas legs & weighted brass boots.
+  ctx.strokeStyle = '#b49f79';
+  ctx.lineWidth = 22;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(dx - 15, hipY); ctx.lineTo(dx - 22, feetY - 12);
+  ctx.moveTo(dx + 15, hipY); ctx.lineTo(dx + 22, feetY - 12);
+  ctx.stroke();
+  ctx.strokeStyle = '#2b2012';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  box(ctx, dx - 38, feetY - 18, 30, 18, '#c69342', '#221408', 2.4);
+  box(ctx, dx + 8, feetY - 18, 30, 18, '#c69342', '#221408', 2.4);
+  box(ctx, dx - 38, feetY - 6, 30, 6, '#5a3c17');
+  box(ctx, dx + 8, feetY - 6, 30, 6, '#5a3c17');
+
+  // Canvas torso & weight belt.
+  const suitG = ctx.createLinearGradient(dx - 32, torsoY, dx + 32, torsoY + torsoH);
+  suitG.addColorStop(0, '#d8c59e');
+  suitG.addColorStop(0.55, '#b69f76');
+  suitG.addColorStop(1, '#7c6745');
+  ctx.fillStyle = suitG;
+  ctx.strokeStyle = '#24190c';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(dx - 31, torsoY, 62, torsoH, 14);
+  ctx.fill();
+  ctx.stroke();
+  box(ctx, dx - 33, hipY - 10, 66, 12, '#3a2b18', '#e6ba68', 1.8);
+  box(ctx, dx - 8, hipY - 11, 16, 14, '#e6ba68', '#241608', 1.6);
+
+  // Arms reaching for Lock 4 key at L3.
+  ctx.strokeStyle = '#c8b38a';
+  ctx.lineWidth = 17;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (atChest) {
+    ctx.moveTo(dx - 26, torsoY + 14);
+    ctx.lineTo(dx - 64, torsoY + 6);
+    ctx.lineTo(FIXTURES.chainHoist.x + FIXTURES.chainHoist.w - 6, FIXTURES.chainHoist.y + 44);
+    ctx.moveTo(dx + 26, torsoY + 16);
+    ctx.lineTo(dx + 44, torsoY + 42);
+  } else if (atCrown) {
+    ctx.moveTo(dx - 26, torsoY + 10); ctx.lineTo(dx - 36, headY - 26);
+    ctx.moveTo(dx + 26, torsoY + 10); ctx.lineTo(dx + 36, headY - 26);
+  } else {
+    ctx.moveTo(dx - 26, torsoY + 14); ctx.lineTo(dx - 44, torsoY + 48);
+    ctx.moveTo(dx + 26, torsoY + 14); ctx.lineTo(dx + 44, torsoY + 44);
+  }
+  ctx.stroke();
+  // Dark rubber/brass diver mittens at hand tips.
+  if (atChest) {
+    dot(ctx, FIXTURES.chainHoist.x + FIXTURES.chainHoist.w - 6, FIXTURES.chainHoist.y + 44, 9, '#4c3820', '#1c1208', 2);
+    dot(ctx, dx + 44, torsoY + 42, 8.5, '#4c3820', '#1c1208', 2);
+  } else if (!atCrown) {
+    dot(ctx, dx - 44, torsoY + 48, 8.5, '#4c3820', '#1c1208', 2);
+    dot(ctx, dx + 44, torsoY + 44, 8.5, '#4c3820', '#1c1208', 2);
+  }
+
+  // Heavy riveted brass shoulder corselet.
+  ctx.fillStyle = '#cf9c46';
+  ctx.strokeStyle = '#241608';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(dx, torsoY + 5, 38, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  for (const bx of [-24, -12, 0, 12, 24]) dot(ctx, dx + bx, torsoY + 8, 2.4, '#ffea9c');
+
+  // Iconic 70-72px burnished Mark V brass diving helmet!
+  const hg = ctx.createRadialGradient(dx - 11, headY - 12, 4, dx, headY, headR + 2);
+  hg.addColorStop(0, '#fff2b2');
+  hg.addColorStop(0.52, '#d8a246');
+  hg.addColorStop(1, '#5e3c16');
+  dot(ctx, dx, headY, headR, hg, '#201307', 3);
+
+  // Big bright cyan helmet porthole faceplate + protective brass crossbars!
+  const faceX = atChest ? dx - 9 : dx;
+  const faceR = headR * 0.58;
+  dot(ctx, faceX, headY + 2, faceR, '#72f4ff', '#3a2510', 3.4);
+  dot(ctx, faceX - 6, headY - 5, faceR * 0.34, 'rgba(255, 255, 255, 0.78)');
+  ctx.strokeStyle = '#6c481c';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(faceX - faceR + 2, headY + 2); ctx.lineTo(faceX + faceR - 2, headY + 2);
+  ctx.moveTo(faceX, headY + 2 - faceR + 2); ctx.lineTo(faceX, headY + 2 + faceR - 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawInclinometer(ctx, state) {
@@ -604,22 +761,22 @@ function drawBuoyCrateAndChain(ctx, state) {
   const hh = body.h / 2;
 
   if (cs.corkAttached) {
-    ctx.fillStyle = '#d88242';
-    ctx.strokeStyle = '#381e0c';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#f2782c';
+    ctx.strokeStyle = '#301706';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.roundRect(-hw - 15, -8, body.w + 30, 30, 13);
+    ctx.roundRect(-hw - 18, -10, body.w + 36, 36, 15);
     ctx.fill();
     ctx.stroke();
-    box(ctx, -hw - 6, -6, 12, 26, '#f8ecd0');
-    box(ctx, hw - 6, -6, 12, 26, '#f8ecd0');
+    box(ctx, -hw - 8, -8, 14, 32, '#fff4d8');
+    box(ctx, hw - 6, -8, 14, 32, '#fff4d8');
   }
 
   const wood = ctx.createLinearGradient(-hw, -hh, hw, hh);
-  wood.addColorStop(0, '#9b6b34');
-  wood.addColorStop(0.5, '#7c5124');
-  wood.addColorStop(1, '#583716');
-  box(ctx, -hw, -hh, body.w, body.h, wood, '#241509', 3);
+  wood.addColorStop(0, '#dca452');
+  wood.addColorStop(0.5, '#b67b30');
+  wood.addColorStop(1, '#7c4e18');
+  box(ctx, -hw, -hh, body.w, body.h, wood, '#221307', 3.2);
 
   ctx.strokeStyle = 'rgba(32, 18, 8, 0.55)';
   ctx.lineWidth = 2;
