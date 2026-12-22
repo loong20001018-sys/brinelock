@@ -36,10 +36,10 @@ export function drawWaterLayer(ctx, state) {
   ctx.closePath();
 
   const wg = ctx.createLinearGradient(0, wy, 0, Math.min(B, wy + 310));
-  wg.addColorStop(0, 'rgba(18, 198, 214, 0.56)');
-  wg.addColorStop(0.28, 'rgba(8, 128, 156, 0.72)');
-  wg.addColorStop(0.65, 'rgba(4, 74, 104, 0.84)');
-  wg.addColorStop(1, 'rgba(2, 36, 58, 0.92)');
+  wg.addColorStop(0, 'rgba(12, 166, 188, 0.36)');
+  wg.addColorStop(0.28, 'rgba(6, 108, 138, 0.52)');
+  wg.addColorStop(0.68, 'rgba(3, 62, 92, 0.64)');
+  wg.addColorStop(1, 'rgba(2, 32, 54, 0.74)');
   ctx.fillStyle = wg;
   ctx.fill();
 

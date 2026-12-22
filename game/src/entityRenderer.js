@@ -59,6 +59,8 @@ export function drawForegroundLabels(ctx, state) {
   drawCrateBadgeAboveWater(ctx, state);
   drawAllFixturePlaques(ctx, state);
   ctx.restore();
+  // Lock 5 Crown Hatch plaque drawn outside interior clip & after diver so helmet never occludes it!
+  drawCrownHatchBadge(ctx, state);
 }
 
 function drawWallHook(ctx, state) {
@@ -180,9 +182,9 @@ function drawIntakeAndSeaCock(ctx, state) {
   ctx.save();
   ctx.translate(sc.cx, sc.cy);
   ctx.rotate(state.room.seaCockAngle);
-  const rimCol = state.room.seaCockUnlocked ? '#df4b36' : '#883b31';
+  const rimCol = state.room.seaCockUnlocked ? '#ff5a3d' : '#a84739';
   ctx.strokeStyle = rimCol;
-  ctx.lineWidth = 6.5;
+  ctx.lineWidth = 7.5;
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     ctx.beginPath();
@@ -190,9 +192,9 @@ function drawIntakeAndSeaCock(ctx, state) {
     ctx.lineTo(Math.cos(a) * (sc.r - 4), Math.sin(a) * (sc.r - 4));
     ctx.stroke();
   }
-  dot(ctx, 0, 0, sc.r - 3, null, rimCol, 8.5);
-  dot(ctx, 0, 0, sc.r - 3, null, '#260d0a', 2);
-  dot(ctx, 0, 0, 11, '#e7bf73', '#260d0a', 2);
+  dot(ctx, 0, 0, sc.r - 3, null, rimCol, 9.5);
+  dot(ctx, 0, 0, sc.r - 3, null, '#140806', 2.4);
+  dot(ctx, 0, 0, 12, '#ffe082', '#140806', 2);
   box(ctx, -5, -5, 10, 10, state.room.seaCockUnlocked ? '#2e9e67' : '#1b140d');
   ctx.restore();
 
@@ -214,19 +216,17 @@ function drawIntakeAndSeaCock(ctx, state) {
 function drawPressureCache(ctx, state) {
   const f = FIXTURES.pressureCache;
   const pc = state.pressureCache;
-  // Large bolted brass sea-floor pressure vault with central hydrostatic diaphragm dial.
-  box(ctx, f.x, f.y + 8, f.w, f.h - 8, '#283846', pc.opened ? '#5ef29e' : '#c69347', 3);
-  box(ctx, f.x + 10, f.y + 8, 12, f.h - 8, '#8f642c');
-  box(ctx, f.x + f.w - 22, f.y + 8, 12, f.h - 8, '#8f642c');
+  box(ctx, f.x, f.y + 8, f.w, f.h - 8, '#32485a', pc.opened ? '#6ef7aa' : '#e0ad52', 3.4);
+  box(ctx, f.x + 10, f.y + 8, 13, f.h - 8, '#b8843c');
+  box(ctx, f.x + f.w - 23, f.y + 8, 13, f.h - 8, '#b8843c');
 
   const cx = f.x + f.w * 0.5;
   const cy = f.y + 58;
-  dot(ctx, cx, cy, 31, pc.opened ? '#1c5448' : '#5e4323', '#e0b05c', 3.5);
-  dot(ctx, cx, cy, 21, '#13202b', '#98b4c4', 1.8);
-  // Diaphragm pressure gauge needle.
+  dot(ctx, cx, cy, 32, pc.opened ? '#227a66' : '#7a582c', '#f2c46a', 3.8);
+  dot(ctx, cx, cy, 21, '#10222f', '#b2d4e4', 2);
   const pa = -Math.PI * 0.8 + Math.min(1, state.pressure.internalAtm / 4.2) * Math.PI * 1.6;
-  ctx.strokeStyle = pc.opened ? '#73ffae' : '#ffcf78';
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = pc.opened ? '#7cffb6' : '#ffe082';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + Math.cos(pa) * 16, cy + Math.sin(pa) * 16);
@@ -235,7 +235,7 @@ function drawPressureCache(ctx, state) {
   ctx.save();
   ctx.translate(f.x, f.y + 10);
   ctx.rotate(-pc.openAnim * 0.72);
-  box(ctx, 0, -9, f.w, 11, '#9a6d30', '#1b1309', 2);
+  box(ctx, 0, -9, f.w, 11, '#b8843c', '#1b1309', 2.2);
   ctx.restore();
 
   if (pc.opened && !pc.looted) {
@@ -248,15 +248,13 @@ function drawBallastSled(ctx, state) {
   const r = FIXTURES.ballastRail;
   const sx = state.tilt.sledX;
   const sy = r.y - r.sledH;
-  // Heavy riveted cast-iron counterweight sled with lifting eye, hazard band, and spoked rail wheels.
-  box(ctx, sx - r.sledW / 2, sy, r.sledW, r.sledH, '#424e5b', '#12161c', 2.8);
-  box(ctx, sx - r.sledW / 2 + 4, sy + 4, r.sledW - 8, 12, state.tilt.chocked ? '#43a876' : '#e6a336');
+  box(ctx, sx - r.sledW / 2, sy, r.sledW, r.sledH, '#566678', '#0e1318', 3);
+  box(ctx, sx - r.sledW / 2 + 4, sy + 4, r.sledW - 8, 12, state.tilt.chocked ? '#4cd48e' : '#ffb833');
   for (let i = 0; i < 5; i++) box(ctx, sx - r.sledW / 2 + 10 + i * 22, sy + 4, 9, 12, '#1d2228');
-  // Top brass lifting eye & riveted iron ballast plates.
-  dot(ctx, sx, sy - 6, 7, null, '#cfa052', 3);
-  box(ctx, sx - r.sledW / 2 + 10, sy + 20, r.sledW - 20, 26, '#2b343e', '#6c7c8c', 1.5);
-  dot(ctx, sx - r.sledW * 0.32, r.y, 9, '#8c99a8', '#12161c', 2.2);
-  dot(ctx, sx + r.sledW * 0.32, r.y, 9, '#8c99a8', '#12161c', 2.2);
+  dot(ctx, sx, sy - 6, 7.5, null, '#ecc068', 3.2);
+  box(ctx, sx - r.sledW / 2 + 10, sy + 20, r.sledW - 20, 26, '#364452', '#8ea4b8', 1.6);
+  dot(ctx, sx - r.sledW * 0.32, r.y, 9.5, '#a8b8c8', '#12161c', 2.2);
+  dot(ctx, sx + r.sledW * 0.32, r.y, 9.5, '#a8b8c8', '#12161c', 2.2);
   dot(ctx, sx - r.sledW * 0.32, r.y, 3.5, '#222a33');
   dot(ctx, sx + r.sledW * 0.32, r.y, 3.5, '#222a33');
 
@@ -349,11 +347,11 @@ function drawDiver(ctx, state) {
   const atChest = state.water.targetLevel === 3 && ridingCrate;
   const atCrown = state.water.targetLevel >= 4 && ridingCrate;
 
-  // Boots plant flush on crate top (L3) or left-of-center deck (L0/L1).
-  const dx = ridingCrate ? (atChest ? c.x - 16 : c.x - 8) : 464;
-  const feetY = ridingCrate ? Math.max(280, c.y - c.h * 0.5 + 4) : BELL.floorY - 4;
-  const totalH = ridingCrate ? (atCrown ? 148 : 176) : 204;
-  const headR = ridingCrate ? (atCrown ? 28 : 35) : 36;
+  // Boots plant flush on crate top (L3) or left-of-center deck (L0/L1); at L4 stays clear above results panel.
+  const dx = ridingCrate ? (atChest ? c.x - 22 : c.x - 10) : 464;
+  const feetY = ridingCrate ? (atCrown ? 294 : Math.max(280, c.y - c.h * 0.5 + 4)) : BELL.floorY - 4;
+  const totalH = ridingCrate ? (atCrown ? 124 : 150) : 204;
+  const headR = ridingCrate ? (atCrown ? 25 : 31) : 36;
   const headY = feetY - totalH + headR;
   const torsoY = headY + headR - 2;
   const torsoH = Math.max(44, (feetY - torsoY) * 0.56);
@@ -826,11 +824,11 @@ function drawCrateBadgeAboveWater(ctx, state) {
   ctx.translate(body.x, body.y);
   ctx.rotate(body.angle);
   const badgeY = -body.h * 0.5 + 24;
-  const bw = cs.looted ? 154 : 120;
-  box(ctx, -bw / 2, badgeY - 12, bw, 24, 'rgba(16, 22, 30, 0.96)', cs.sheerPinSnapped ? '#73ffae' : '#d6a552', 1.8);
+  const bw = cs.looted ? 152 : 124;
+  box(ctx, -bw / 2, badgeY - 12, bw, 24, 'rgba(14, 20, 28, 0.97)', cs.sheerPinSnapped ? '#73ffae' : '#e6b863', 1.8);
   txt(
     ctx,
-    cs.looted ? 'OPEN CRATE · RIDE UP' : cs.sheerPinSnapped ? 'OPEN CRATE!' : 'LOCK 2 · CRATE',
+    cs.looted ? 'LOCK 2 · RIDE UP' : cs.sheerPinSnapped ? 'LOCK 2 · OPEN!' : 'LOCK 2 · CRATE',
     0,
     badgeY + 4,
     cs.sheerPinSnapped ? '#7cffb6' : '#fae0a5',
@@ -842,7 +840,6 @@ function drawCrateBadgeAboveWater(ctx, state) {
 function drawCrownHatch(ctx, state) {
   const h = FIXTURES.crownHatch;
   const ch = state.crownHatch;
-  const eq = state.pressure.equalized;
   box(ctx, h.x + 12, h.y + 8, h.w - 24, 52, '#36414c', '#13181f', 3);
 
   if (ch.openAnim > 0.04) {
@@ -854,8 +851,9 @@ function drawCrownHatch(ctx, state) {
 
   ctx.save();
   ctx.translate(h.x + 20, h.y + 16);
-  ctx.rotate(-ch.openAnim * 1.18);
-  const lg = ctx.createLinearGradient(0, 0, h.w - 40, 0);
+  ctx.rotate(-ch.openAnim * 0.62);
+  const lidW = (h.w - 40) * (1 - ch.openAnim * 0.44);
+  const lg = ctx.createLinearGradient(0, 0, lidW, 0);
   lg.addColorStop(0, '#785224');
   lg.addColorStop(0.5, '#d5a351');
   lg.addColorStop(1, '#6c481f');
@@ -863,19 +861,19 @@ function drawCrownHatch(ctx, state) {
   ctx.strokeStyle = '#1d1308';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(0, -10, h.w - 40, 26, 8);
+  ctx.roundRect(0, -10, lidW, 24, 8);
   ctx.fill();
   ctx.stroke();
 
-  const shift = ch.dogsUnlocked ? 12 : 0;
+  const shift = ch.dogsUnlocked ? 10 : 0;
   const dogCol = ch.dogsUnlocked ? '#69f2a2' : '#e6b863';
-  box(ctx, 10 - shift, 10, 18, 12, dogCol, '#1d1308', 2);
-  box(ctx, h.w - 68 + shift, 10, 18, 12, dogCol, '#1d1308', 2);
+  box(ctx, 8 - shift, 10, 16, 11, dogCol, '#1d1308', 2);
+  if (ch.openAnim < 0.5) box(ctx, lidW - 24 + shift, 10, 16, 11, dogCol, '#1d1308', 2);
   ctx.restore();
 
   if (ch.openAnim < 0.7) {
     ctx.save();
-    ctx.translate(h.wheelCx, h.wheelCy + 6);
+    ctx.translate(h.wheelCx, h.wheelCy + 4);
     ctx.rotate(ch.wheelAngle);
     const wc = ch.dogsUnlocked ? '#6ef7aa' : '#d6a452';
     ctx.strokeStyle = wc;
@@ -884,15 +882,20 @@ function drawCrownHatch(ctx, state) {
       const a = (i / 4) * Math.PI * 2;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * 23, Math.sin(a) * 23);
+      ctx.lineTo(Math.cos(a) * 22, Math.sin(a) * 22);
       ctx.stroke();
     }
-    dot(ctx, 0, 0, 23, null, wc, 5);
+    dot(ctx, 0, 0, 22, null, wc, 5);
     dot(ctx, 0, 0, 7, '#22170c');
     ctx.restore();
   }
+}
 
-  box(ctx, h.x + 14, h.y + 52, h.w - 28, 21, '#121a22', eq ? '#5ef29e' : '#c69347', 1.8);
+function drawCrownHatchBadge(ctx, state) {
+  const h = FIXTURES.crownHatch;
+  const ch = state.crownHatch;
+  const eq = state.pressure.equalized;
+  box(ctx, h.x + 10, h.y + 40, h.w - 20, 22, 'rgba(14, 22, 30, 0.97)', eq ? '#5ef29e' : '#e0ad52', 1.8);
   const bTxt = ch.opened ? 'HATCH OPEN — ESCAPED' : ch.dogsUnlocked ? 'DOGS FREE · SPIN / EQ 12' : eq ? 'LOCK 5 · EQUALIZED!' : `LOCK 5 · SEAL Δ${state.pressure.deltaAtm.toFixed(1)} ATM`;
-  txt(ctx, bTxt, h.wheelCx, h.y + 66, ch.opened ? '#b8ffff' : eq ? '#73ffae' : '#ffcf7d', 'bold 10px monospace');
+  txt(ctx, bTxt, h.wheelCx, h.y + 55, ch.opened ? '#b8ffff' : eq ? '#73ffae' : '#ffdf92', 'bold 10px monospace');
 }

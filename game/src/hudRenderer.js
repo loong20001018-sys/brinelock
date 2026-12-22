@@ -259,12 +259,12 @@ function drawHelpOverlay(ctx, state) {
 
 function drawResultsOverlay(ctx, state) {
   const bw = 560;
-  const bh = 290;
+  const bh = 274;
   const bx = (WIDTH - bw) / 2;
-  const by = 286;
+  const by = 336;
   rbox(ctx, bx, by, bw, bh, 14, 'rgba(9, 19, 28, 0.91)', '#6ef7aa', 3);
-  htxt(ctx, 'SURFACE ESCAPE!', WIDTH / 2, by + 54, '#82ffc0', 'bold 38px "Trebuchet MS", sans-serif');
-  htxt(ctx, 'All 5 locks cleared & Crown Hatch blown — you ascend into open light.', WIDTH / 2, by + 84, '#c8f8ff', '15px "Trebuchet MS", sans-serif');
+  htxt(ctx, 'SURFACE ESCAPE!', WIDTH / 2, by + 50, '#82ffc0', 'bold 36px "Trebuchet MS", sans-serif');
+  htxt(ctx, 'All 5 locks cleared & Crown Hatch blown — you ascend into open light.', WIDTH / 2, by + 78, '#c8f8ff', '15px "Trebuchet MS", sans-serif');
 
   const stats = [
     ['TOTAL TIME', formatClock(totalTimeSeconds(state))],
@@ -275,13 +275,13 @@ function drawResultsOverlay(ctx, state) {
   const colW = (bw - 48) / 4;
   stats.forEach(([k, v], i) => {
     const sx = bx + 24 + i * colW;
-    rbox(ctx, sx + 4, by + 108, colW - 8, 86, 8, '#152534', i === 3 ? '#ffdf78' : '#3d6375', 1.6);
-    htxt(ctx, k, sx + colW / 2, by + 132, '#9ac5d4', 'bold 11px monospace');
-    htxt(ctx, v, sx + colW / 2, by + 174, i === 3 ? '#ffe07d' : '#ffffff', i === 3 ? 'bold 38px "Trebuchet MS", sans-serif' : 'bold 25px monospace');
+    rbox(ctx, sx + 4, by + 100, colW - 8, 84, 8, '#152534', i === 3 ? '#ffdf78' : '#3d6375', 1.6);
+    htxt(ctx, k, sx + colW / 2, by + 124, '#9ac5d4', 'bold 11px monospace');
+    htxt(ctx, v, sx + colW / 2, by + 165, i === 3 ? '#ffe07d' : '#ffffff', i === 3 ? 'bold 36px "Trebuchet MS", sans-serif' : 'bold 25px monospace');
   });
 
-  rbox(ctx, WIDTH / 2 - 190, by + 218, 380, 48, 9, '#20b6c4', '#c2ffff', 1.6);
-  htxt(ctx, 'PRESS [R] OR CLICK TO DIVE AGAIN', WIDTH / 2, by + 247, '#051a22', 'bold 16px "Trebuchet MS", sans-serif');
+  rbox(ctx, WIDTH / 2 - 190, by + 206, 380, 46, 9, '#20b6c4', '#c2ffff', 1.6);
+  htxt(ctx, 'PRESS [R] OR CLICK TO DIVE AGAIN', WIDTH / 2, by + 234, '#051a22', 'bold 16px "Trebuchet MS", sans-serif');
 }
 
 function drawFailOverlay(ctx, state) {

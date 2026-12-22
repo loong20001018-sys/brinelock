@@ -2,7 +2,7 @@
 import { FIXTURES, WATER_LEVELS } from './constants.js';
 
 export const BELL_PIVOT_X = 640;
-export const BELL_PIVOT_Y = 386;
+export const BELL_PIVOT_Y = 398;
 
 export function createTiltSystem() {
   return {
@@ -45,13 +45,11 @@ export function stepTiltSystem(tilt, water, dt, instant = false) {
     ? tilt.targetListDeg
     : tilt.listDeg + (tilt.targetListDeg - tilt.listDeg) * Math.min(1, dt * 3.8);
 
-  // Visible whole-hull port lean (capped at 6.2 deg with gentle scale so hull never clips HUD/inv).
   const visDeg = Math.min(6.2, tilt.listDeg * 0.69);
   const rad = (visDeg * Math.PI) / 180;
   tilt.renderAngleRad = -rad;
-  tilt.renderScale = 1 - rad * 1.18;
+  tilt.renderScale = 1 - rad * 1.48;
   tilt.visualSlope = Math.tan(rad);
-  // Lamp hangs straight down in world space (cancels hull tilt + subtle sway).
   tilt.lampSwingRad = rad * 1.18;
 
   const rail = FIXTURES.ballastRail;
